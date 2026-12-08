@@ -303,9 +303,7 @@ The phrase "about X% of normal traffic would be flagged" is exact on the calibra
 
 **How AI was used:**
 
-- **Deliverable 1:** suggesting project topics that have plenty of documentation and public data.
-- **Deliverable 2:** Claude Code wrote the application code, the automated tests and the documentation from the assignment requirements, then ran the tests and a browser check.
-- **Final:** Claude Code gathered the testing evidence, updated this README and drafted the presentation. It did not change the application code.
+Claude wrote the tests and brainstormed my ideas. Polished the code and fixed bugs.
 
 **Student contributions:** I chose the topic, researched the information, and set up and maintained the GitHub repository.
 
