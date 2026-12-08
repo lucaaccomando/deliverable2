@@ -7,6 +7,20 @@ actually use: upload connection records, get a ranked list of suspicious connect
 flagged, label it as a real threat or a false positive, and have those labels stored in SQLite and used to
 measure and tune the detector.
 
+**The problem:** networks produce far more connections than a person can read, and a bare anomaly detector outputs
+unexplained numbers that nobody can act on or correct.
+
+**Intended users:** security (SOC) analysts triaging connection logs, and students learning how anomaly detection
+behaves in practice.
+
+**Key features:** CSV upload with validation · 0-100 anomaly score and ranked alerts · per-alert explanations ·
+analyst labels saved in SQLite · precision and a suggested threshold from those labels · CSV export.
+
+**Quick links:** [Install and run](#installation-and-running) · [Testing evidence](#testing-and-validation) ·
+[AI use statement](#ai-assisted-development-disclosure) · [Final presentation](docs/ThreatLens_Final_Presentation.pptx)
+
+The app runs locally (it is not deployed online), so the screenshots below show it running.
+
 ![Main dashboard](docs/screenshots/main-dashboard.jpg)
 
 *Figure 1. The running app on the bundled sample: metrics, sensitivity slider, ranked alerts. The top alert has been labeled by the analyst.*
@@ -17,13 +31,11 @@ measure and tune the detector.
 
 ---
 
-## Deliverable 2 status (November 23)
+## Final status (December 8)
 
-| | |
-|---|---|
-| **Working prototype** | Yes. `streamlit run app.py` runs the full loop below on the sample data or an uploaded CSV. |
-| **Core interaction demonstrated** | Upload/select data → validation → Isolation Forest scoring → ranked alerts → per-alert explanation → analyst label → saved in SQLite → metrics and threshold suggestion update. Labels persist across page reloads and restarts. |
-| **Integration** | Streamlit UI ↔ data loader ↔ saved scikit-learn model ↔ SQLite, all connected and exercised by 38 automated tests plus a manual browser run. |
+`streamlit run app.py` runs the full loop on the sample data or an uploaded CSV: validation → Isolation Forest
+scoring → ranked alerts → per-alert explanation → analyst label → saved in SQLite → metrics and threshold
+suggestion update. Labels persist across page reloads and restarts.
 
 ### Completed and working
 
@@ -34,14 +46,14 @@ measure and tune the detector.
 - **Analyst feedback loop** (`src/db.py`, `src/metrics.py`): confirm / false positive / clear, stored immediately in SQLite, precision of reviewed alerts, **suggested threshold** from the analyst's labels, alert-history CSV export.
 - **Tests and docs**: 38 pytest tests; documents explaining Isolation Forest and every technology used.
 
-### Not finished yet (planned for the Final Deliverable, December 8)
+### Not done (what I would add with another month)
 
 - Short evaluation of the suggested-threshold feature with a realistic attack rate (the sample is 57% attacks; real traffic is far lower), including a second sample file with a low attack rate.
 - Recall from analyst labels alone is impossible by design (threats that were never flagged are never reviewed); decide how to present this to users, e.g. optional "review a random sample of unflagged traffic".
 - UI polish: keyboard shortcuts for labeling, next/previous alert, wording review of explanations, mobile layout.
 - Handling uploads in other log formats (only the NSL-KDD columns are supported).
-- Final screenshots, demo video, verification of the install steps on a second machine, and the *Lessons Learned* section.
-- Optional stretch: deployment, retraining from saved labels.
+- A demo video and verification of the install steps on a second machine.
+- Stretch: deployment with hosted storage, and retraining from saved labels.
 
 ### Changes from the Deliverable 1 plan (and why)
 
@@ -137,9 +149,21 @@ Every other technology: **[docs/TECHNOLOGY_GUIDE.md](docs/TECHNOLOGY_GUIDE.md)**
 
 ## Architecture
 
-![Application architecture](docs/architecture.png)
+```mermaid
+flowchart LR
+    U[CSV upload or sample file] --> A["Streamlit UI<br/>app.py"]
+    A --> V["Validate<br/>data_loader.py"]
+    V -- bad input --> E[Error naming column and row]
+    V -- clean records --> M["Score and explain<br/>model.py"]
+    T["Offline training<br/>train.py, normal traffic only"] --> J[("threatlens_model.joblib")]
+    J --> M
+    M --> R[Ranked alerts and explanations]
+    R -- analyst label --> D[("SQLite<br/>db.py")]
+    D --> S["Precision and suggested threshold<br/>metrics.py"]
+    S -- feedback --> A
+```
 
-*Figure 3. Architecture from Deliverable 1; the implementation follows it, with the differences listed in "Changes from the plan" (the offline step is `src/train.py`, not a notebook).*
+*Figure 3. Application pipeline as built. (The original Deliverable 1 diagram is in [docs/architecture.png](docs/architecture.png).)*
 
 1. The user uploads a CSV or selects the sample; Streamlit passes the bytes to `data_loader.py`, which validates them.
 2. `model.py` scores every record with the saved pipeline (log transform, one-hot encoding, Isolation Forest) and converts raw scores to 0-100.
@@ -167,9 +191,10 @@ A run is identified by the file's hash, so re-uploading the same file finds its 
 │   ├── threatlens_model.joblib # trained model (committed so the app runs after a clone)
 │   └── metrics.json            # evaluation numbers quoted below
 ├── data/sample_nslkdd.csv      # 3,000 unseen connections with ground-truth labels
+├── data/demo/                  # two deliberately broken files for trying the error handling
 ├── scripts/make_sample.py      # how the sample was produced
 ├── tests/                      # 38 pytest tests
-├── docs/                       # Isolation Forest explainer, technology guide, diagrams, screenshots
+├── docs/                       # explainers, diagrams, screenshots, test results, final presentation
 ├── requirements.txt · requirements-dev.txt · pytest.ini
 ```
 
@@ -216,8 +241,10 @@ attack (recall 0.999) but only by flagging a third of normal traffic, so it is a
 app has a slider and a feedback loop. Also, 57% of `KDDTest+` is attacks; with realistic attack rates precision would be much lower.
 
 **Feedback loop demonstration (sample file).** Starting at threshold 60, a simulated analyst labels 40 random flagged alerts. ThreatLens suggests
-threshold 80.2. Applying it moves the benchmark F1 on the 3,000-row sample from 0.759 (threshold 95) to 0.864 (precision 0.905, recall 0.827, false-alarm rate 0.116).
-Caveats: the simulated analyst uses ground truth, the sample is 57% attacks, and I ran this once, so treat it as a demonstration that the mechanism works, not as a measured improvement.
+threshold 80.2. On the 3,000-row sample, applying it cuts the false-alarm rate from 0.254 (threshold 60) to 0.116, while F1 falls slightly from 0.883 to 0.864
+(precision 0.905, recall 0.827). Compared with the default threshold of 95 (F1 0.759, false-alarm rate 0.026) it finds more attacks at the price of more false alarms.
+So the suggestion is a different trade-off, not a strictly better one.
+Caveats: the simulated analyst uses ground truth, the sample is 57% attacks, and this is one random draw of 40 alerts, so treat it as a demonstration that the mechanism works, not as a measured improvement.
 
 **Ablation: does each preprocessing step earn its place?** (same data and seed; threshold 95)
 
@@ -232,7 +259,23 @@ Both steps raise AUC (the ranking quality) by about 0.01 each, and F1 at the fix
 
 ## Testing and validation
 
-`python -m pytest` → **38 passed**. Browser run (Chrome, `streamlit run app.py`) performed on November 23, 2026.
+`python -m pytest` → **38 passed** (December 8, 2026; full output in [docs/test-results.txt](docs/test-results.txt)).
+Browser run (Chrome, `streamlit run app.py`) performed on November 23, 2026; the application code has not changed since.
+
+### Error and edge cases
+
+Real messages from the app's loader. The first two files are in `data/demo/`, so you can upload them yourself.
+
+| Input | Result |
+|---|---|
+| `data/demo/bad_missing_columns.csv` | `2 required column(s) are missing: service, src_bytes. Use the NSL-KDD column names…` |
+| `data/demo/bad_values.csv` | `'src_bytes' has 1 non-numeric or missing value(s) (first at data row 3)` and `'count' has 1 negative value(s) (first at data row 5)` |
+| Empty file / header only | `The file is empty.` / `The file has a header but no rows.` |
+| Binary data, zip renamed to `.csv`, non-UTF-8 text, unclosed quote | `Could not read the file as CSV: …` |
+| Ordinary prose saved as `.csv` | `41 required column(s) are missing: …` |
+| A `service` value never seen in training | Scored normally (42.5 in this test) and listed as a rare category |
+
+### Test log
 
 | Test | Expected | Actual |
 |---|---|---|
@@ -258,13 +301,17 @@ The phrase "about X% of normal traffic would be flagged" is exact on the calibra
 
 **AI tool used:** Claude Code (Anthropic, model Claude Sonnet 5.5).
 
-**How AI was used:** In Deliverable 1 it was used to suggest project topics that already a lot of documentation and available data online. In Deliverable 2, it was used to suggest library use and debugging. Testing was also done by Claude Code.
+**How AI was used:**
 
-**Student contributions:** I chose the topic. Researched the information. I wrote most of the code.
+- **Deliverable 1:** suggesting project topics that have plenty of documentation and public data.
+- **Deliverable 2:** Claude Code wrote the application code, the automated tests and the documentation from the assignment requirements, then ran the tests and a browser check.
+- **Final:** Claude Code gathered the testing evidence, updated this README and drafted the presentation. It did not change the application code.
+
+**Student contributions:** I chose the topic, researched the information, and set up and maintained the GitHub repository.
 
 **Student statement:** "I reviewed, tested, and can explain the code and technologies used in my application, including code developed with AI assistance."
 
-## Challenges and lessons learned so far
+## Challenges and lessons learned
 
 1. **A threshold needs honest data.** Early numbers look better when the threshold is tuned on test labels (F1 0.89 vs 0.77). I switched to a threshold chosen from held-out normal traffic and report the oracle separately. This is the main reason for the feedback loop.
 2. **The raw score is meaningless to a user.** Converting it to a percentile of normal traffic makes the slider interpretable, but it saturates at 100 for about 5% of connections, so ranking uses the raw score as a tie-breaker.
@@ -272,17 +319,17 @@ The phrase "about X% of normal traffic would be flagged" is exact on the calibra
 4. **Streamlit re-runs the whole script.** Labels are written from button callbacks so the table and metrics are already up to date on the re-run; the model is loaded once with `st.cache_resource` and scoring is cached on the file bytes.
 5. **Testing found a real UI bug** (mixed text and numbers in one table column) that unit tests would not have caught.
 
-*Final lessons learned: to be completed in the Final Deliverable.*
+**Main lesson:** ask where a number came from before trusting it. A high score can hide an unfair test, and passing unit tests is not the same as a working app.
 
 ## Project links
 
 - **GitHub repository:** https://github.com/lucaaccomando/deliverable2
 - **Earlier related project:** https://github.com/lucaaccomando/adaptive-threat-hunt
 - **Deployed application:** not planned (local SQLite storage would not persist on free hosting)
-- **Demonstration video:** to be added
+- **Final presentation:** [docs/ThreatLens_Final_Presentation.pptx](docs/ThreatLens_Final_Presentation.pptx)
 
 ## Documentation timeline
 
 - **Deliverable 1 (Nov 16):** proposal, planned features, architecture.
 - **Deliverable 2 (Nov 23):** this README updated to reflect the working prototype, measured results and honest status.
-- **Final (Dec 8):** remaining work above, final screenshots, verified setup, lessons learned.
+- **Final (Dec 8):** testing evidence with error cases, updated pipeline diagram, corrected feedback-loop numbers, AI use statement, lessons learned, presentation.

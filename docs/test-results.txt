@@ -1,0 +1,50 @@
+ThreatLens test run, December 8, 2026
+Command: python -m pytest -v
+
+============================= test session starts =============================
+platform win32 -- Python 3.12.10, pytest-9.2.0, pluggy-1.7.0
+configfile: pytest.ini
+testpaths: tests
+plugins: anyio-4.16.0
+collecting ... collected 38 items
+
+tests/test_data_loader.py::test_sample_loads_with_label PASSED           [  2%]
+tests/test_data_loader.py::test_headerless_nslkdd_txt_layout PASSED      [  5%]
+tests/test_data_loader.py::test_unlabeled_file_is_accepted PASSED        [  7%]
+tests/test_data_loader.py::test_extra_columns_are_ignored PASSED         [ 10%]
+tests/test_data_loader.py::test_missing_columns_listed_in_message PASSED [ 13%]
+tests/test_data_loader.py::test_non_numeric_value_names_column_and_row PASSED [ 15%]
+tests/test_data_loader.py::test_negative_values_rejected PASSED          [ 18%]
+tests/test_data_loader.py::test_missing_categorical_rejected PASSED      [ 21%]
+tests/test_data_loader.py::test_empty_file[] PASSED                      [ 23%]
+tests/test_data_loader.py::test_empty_file[   \n] PASSED                 [ 26%]
+tests/test_data_loader.py::test_header_only_file PASSED                  [ 28%]
+tests/test_data_loader.py::test_binary_garbage_gives_validation_error_not_crash PASSED [ 31%]
+tests/test_data_loader.py::test_accepts_file_like_object PASSED          [ 34%]
+tests/test_db.py::test_same_file_maps_to_same_run PASSED                 [ 36%]
+tests/test_db.py::test_label_roundtrip_and_overwrite PASSED              [ 39%]
+tests/test_db.py::test_labels_survive_restart PASSED                     [ 42%]
+tests/test_db.py::test_invalid_label_rejected_by_code_and_by_database PASSED [ 44%]
+tests/test_db.py::test_alert_requires_existing_run PASSED                [ 47%]
+tests/test_db.py::test_hostile_strings_are_stored_as_data_not_sql PASSED [ 50%]
+tests/test_db.py::test_history_flattens_record_and_filters_by_run PASSED [ 52%]
+tests/test_metrics.py::test_prf_hand_computed PASSED                     [ 55%]
+tests/test_metrics.py::test_prf_no_division_by_zero PASSED               [ 57%]
+tests/test_metrics.py::test_benchmark_metrics_confusion_counts PASSED    [ 60%]
+tests/test_metrics.py::test_threshold_sweep_recall_never_increases_with_threshold PASSED [ 63%]
+tests/test_metrics.py::test_labeled_precision PASSED                     [ 65%]
+tests/test_metrics.py::test_suggest_threshold_separates_clusters PASSED  [ 68%]
+tests/test_metrics.py::test_suggest_threshold_needs_enough_evidence[labels0] PASSED [ 71%]
+tests/test_metrics.py::test_suggest_threshold_needs_enough_evidence[labels1] PASSED [ 73%]
+tests/test_metrics.py::test_suggest_threshold_needs_enough_evidence[labels2] PASSED [ 76%]
+tests/test_model.py::test_percentile_scale_is_the_share_of_normal_traffic_below PASSED [ 78%]
+tests/test_model.py::test_scores_are_bounded_and_one_per_record PASSED   [ 81%]
+tests/test_model.py::test_model_separates_attacks_from_normal_on_unseen_data PASSED [ 84%]
+tests/test_model.py::test_default_threshold_has_low_false_alarm_rate PASSED [ 86%]
+tests/test_model.py::test_unseen_category_value_does_not_crash PASSED    [ 89%]
+tests/test_model.py::test_explanation_finds_the_extreme_feature PASSED   [ 92%]
+tests/test_model.py::test_explanation_flags_rare_category PASSED         [ 94%]
+tests/test_model.py::test_train_save_load_roundtrip PASSED               [ 97%]
+tests/test_model.py::test_load_refuses_mismatched_sklearn_version PASSED [100%]
+
+============================= 38 passed in 1.71s ==============================
